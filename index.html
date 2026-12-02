@@ -59,13 +59,44 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
+            sessionStorage.clear();
+
             const reporteForm = document.getElementById('reporteForm');
             const mensajeAcceso = document.getElementById('mensajeAcceso');
             const panelLogo = document.getElementById('panelLogo');
             const panelFormulario = document.getElementById('panelFormulario');
             let usuariosAutorizados = [];
 
-            // Mostrar el formulario centrado al hacer clic en el logo
+            // FUNCIÓN PARA GENERAR SONIDO DE ACCESO CORRECTO
+            const reproducirSonidoExito = () => {
+                try {
+                    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    
+                    const tocarNota = (frecuencia, inicio, duracion) => {
+                        const oscilador = audioCtx.createOscillator();
+                        const ganancia = audioCtx.createGain();
+                        
+                        oscilador.type = 'sine'; // Tono limpio y suave
+                        oscilador.frequency.setValueAtTime(frecuencia, audioCtx.currentTime + inicio);
+                        
+                        ganancia.gain.setValueAtTime(0.2, audioCtx.currentTime + inicio);
+                        ganancia.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + inicio + duracion);
+                        
+                        oscilador.connect(ganancia);
+                        ganancia.connect(audioCtx.destination);
+                        
+                        oscilador.start(audioCtx.currentTime + inicio);
+                        oscilador.stop(audioCtx.currentTime + inicio + duracion);
+                    };
+
+                    // Dos notas ascendentes agradables (Do5 -> Mi5)
+                    tocarNota(523.25, 0, 0.18);
+                    tocarNota(659.25, 0.14, 0.3);
+                } catch (e) {
+                    console.warn('No se pudo reproducir el sonido de éxito:', e);
+                }
+            };
+
             panelLogo.addEventListener('click', () => {
                 panelLogo.classList.add('oculto');
                 panelFormulario.classList.add('activo');
@@ -106,8 +137,8 @@
 
             cargarUsuarios();
 
-            // Cancelar evento y restaurar logo inicial
             document.getElementById('btnCancelar').addEventListener('click', () => {
+                sessionStorage.clear();
                 reporteForm.reset();
                 mensajeAcceso.textContent = '';
                 panelFormulario.classList.remove('activo');
@@ -118,8 +149,9 @@
                 event.preventDefault();
                 mensajeAcceso.textContent = '';
 
-                const nomina = document.getElementById('nomina').value;
-                const password = document.getElementById('password').value;
+                const nomina = document.getElementById('nomina').value.trim();
+                const password = document.getElementById('password').value.trim();
+                const area = document.getElementById('area').value.trim();
 
                 if (usuariosAutorizados.length === 0) {
                     mensajeAcceso.style.color = 'red';
@@ -128,6 +160,12 @@
                 }
 
                 if (validarCredenciales(nomina, password)) {
+                    sessionStorage.setItem('sesionNomina', nomina);
+                    sessionStorage.setItem('sesionPassword', password);
+                    sessionStorage.setItem('sesionArea', area);
+
+                    reproducirSonidoExito(); // Dispara el sonido de acceso correcto
+
                     mensajeAcceso.style.color = 'green';
                     mensajeAcceso.textContent = 'Acceso concedido. Redireccionando...';
 
