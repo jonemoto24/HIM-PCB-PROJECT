@@ -117,7 +117,7 @@
             min-height: 20px;
         }
 
-        /* NUEVOS ESTILOS: PANTALLA DE ESPERA */
+        /* PANTALLA DE ESPERA */
         #pantallaEspera {
             display: none;
             position: fixed;
@@ -133,7 +133,6 @@
             align-items: center;
             text-align: center;
         }
-
         .contenido-espera {
             display: flex;
             flex-direction: column;
@@ -141,8 +140,6 @@
             gap: 20px;
             padding: 20px;
         }
-
-        /* Animación de carga CSS (se puede reemplazar por un <img> o <video>) */
         .loader-animado {
             width: 80px;
             height: 80px;
@@ -151,13 +148,10 @@
             border-radius: 50%;
             animation: girar 1s linear infinite;
         }
-
         @keyframes girar {
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
-
-        /* Botón fijo en la parte inferior central */
         .btn-oprimir {
             position: fixed;
             bottom: 40px;
@@ -174,13 +168,53 @@
             box-shadow: 0 4px 15px rgba(34, 197, 94, 0.4);
             transition: background 0.3s, transform 0.2s;
         }
-
         .btn-oprimir:hover {
             background: #16a34a;
             transform: translateX(-50%) scale(1.05);
         }
 
-        /* MEDIA QUERIES */
+        /* PANTALLA DE BLOQUEO DE SEGURIDAD */
+        #pantallaBloqueo {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(15, 23, 42, 0.96);
+            color: white;
+            z-index: 3000;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .caja-bloqueo {
+            background: #1e293b;
+            border: 2px solid #ef4444;
+            padding: 35px;
+            border-radius: 12px;
+            max-width: 420px;
+            box-shadow: 0 10px 30px rgba(239, 68, 68, 0.3);
+        }
+        .caja-bloqueo h2 {
+            color: #ef4444;
+            margin-top: 0;
+        }
+        .btn-volver-inicio {
+            margin-top: 20px;
+            padding: 12px 28px;
+            background: #ef4444;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
         @media (max-width: 480px) {
             .rejilla-dispositivos { grid-template-columns: 1fr; }
             .dispositivos { padding: 18px; }
@@ -241,30 +275,117 @@
         </div>
     </div>
 
-    <!-- NUEVA PANTALLA DE ESPERA -->
+    <!-- PANTALLA DE ESPERA -->
     <div id="pantallaEspera">
         <div class="contenido-espera">
-            <!-- Si tienes un GIF o video, reemplaza el div de abajo por: -->
-            <!-- <img src="tu_gif.gif" alt="Cargando..." style="max-width: 300px; border-radius: 12px;"> -->
             <div class="loader-animado"></div>
             <h2>¡Tarea registrada con éxito!</h2>
             <p style="color: #94a3b8;">Procesando orden en la línea de producción...</p>
         </div>
+        <button type="button" id="btnOprimir" class="btn-oprimir">Oprimir</button>
+    </div>
 
-        <button type="button" id="btnOprimir" class="btn-oprimir">Finalizar</button>
+    <!-- PANTALLA DE BLOQUEO DE SEGURIDAD -->
+    <div id="pantallaBloqueo">
+        <div class="caja-bloqueo">
+            <h2>⛔ Acceso Bloqueado</h2>
+            <p id="textoBloqueo">Los datos ingresados no coinciden con el usuario que inició sesión en la pantalla principal.</p>
+            <button type="button" id="btnVolverInicio" class="btn-volver-inicio">Volver al Inicio de Sesión</button>
+        </div>
     </div>
 
     <script>
         const URL_GOOGLE_SCRIPT = 'https://script.google.com/macros/s/AKfycbwQnu0mVu3986Rgl8IZt0ED5HQmN1NCA2qZ7nu1BXPQRrDbFW0qirG3LVSEcm1W9NBR/exec';
 
         document.addEventListener('DOMContentLoaded', () => {
+            const nominaSesion = sessionStorage.getItem('sesionNomina');
+            const passwordSesion = sessionStorage.getItem('sesionPassword');
+
+            const pantallaBloqueo = document.getElementById('pantallaBloqueo');
+            const textoBloqueo = document.getElementById('textoBloqueo');
+            const btnVolverInicio = document.getElementById('btnVolverInicio');
+
+            // SONIDO DE ALARMA PARA EL BLOQUEO
+            const reproducirAlarmaBloqueo = () => {
+                try {
+                    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    
+                    const tocarTono = (frecuencia, inicio, duracion) => {
+                        const oscilador = audioCtx.createOscillator();
+                        const ganancia = audioCtx.createGain();
+                        
+                        oscilador.type = 'sawtooth';
+                        oscilador.frequency.setValueAtTime(frecuencia, audioCtx.currentTime + inicio);
+                        
+                        ganancia.gain.setValueAtTime(0.25, audioCtx.currentTime + inicio);
+                        ganancia.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + inicio + duracion);
+                        
+                        oscilador.connect(ganancia);
+                        ganancia.connect(audioCtx.destination);
+                        
+                        oscilador.start(audioCtx.currentTime + inicio);
+                        oscilador.stop(audioCtx.currentTime + inicio + duracion);
+                    };
+
+                    tocarTono(180, 0, 0.25);
+                    tocarTono(140, 0.3, 0.45);
+                } catch (e) {
+                    console.warn('El navegador bloqueó la reproducción automática de audio:', e);
+                }
+            };
+
+            // SONIDO DE CONFIRMACIÓN EXITOSA DE TAREA
+            const reproducirSonidoConfirmacion = () => {
+                try {
+                    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    
+                    const tocarNota = (frecuencia, inicio, duracion) => {
+                        const oscilador = audioCtx.createOscillator();
+                        const ganancia = audioCtx.createGain();
+                        
+                        oscilador.type = 'sine';
+                        oscilador.frequency.setValueAtTime(frecuencia, audioCtx.currentTime + inicio);
+                        
+                        ganancia.gain.setValueAtTime(0.22, audioCtx.currentTime + inicio);
+                        ganancia.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + inicio + duracion);
+                        
+                        oscilador.connect(ganancia);
+                        ganancia.connect(audioCtx.destination);
+                        
+                        oscilador.start(audioCtx.currentTime + inicio);
+                        oscilador.stop(audioCtx.currentTime + inicio + duracion);
+                    };
+
+                    // Acorde ascendente de 3 notas (Do5 -> Mi5 -> Sol5)
+                    tocarNota(523.25, 0, 0.16);
+                    tocarNota(659.25, 0.12, 0.16);
+                    tocarNota(783.99, 0.24, 0.35);
+                } catch (e) {
+                    console.warn('No se pudo reproducir el sonido de confirmación:', e);
+                }
+            };
+
+            const activarBloqueo = (motivo) => {
+                textoBloqueo.textContent = motivo;
+                pantallaBloqueo.style.display = 'flex';
+                reproducirAlarmaBloqueo();
+                sessionStorage.clear();
+            };
+
+            btnVolverInicio.addEventListener('click', () => {
+                window.location.href = 'index.html';
+            });
+
+            if (!nominaSesion || !passwordSesion) {
+                activarBloqueo('No hay una sesión activa. Debes iniciar sesión primero en la pantalla principal.');
+                return;
+            }
+
             const form = document.getElementById('tareaForm');
             const modal = document.getElementById('modalReconfirmacion');
             const btnCancelarModal = document.getElementById('btnCancelarModal');
             const btnConfirmarModal = document.getElementById('btnConfirmarModal');
             const mensajeModal = document.getElementById('mensajeModal');
-
-            // Elementos de la pantalla de espera
             const pantallaEspera = document.getElementById('pantallaEspera');
             const btnOprimir = document.getElementById('btnOprimir');
 
@@ -272,6 +393,7 @@
             const inputPassword = document.getElementById('modalPassword');
 
             let usuariosAutorizados = [];
+            let intentosFallidos = 0;
 
             const cargarUsuarios = async () => {
                 try {
@@ -353,6 +475,13 @@
                     return;
                 }
 
+                if (nominaModal !== nominaSesion || passwordModal !== passwordSesion) {
+                    intentosFallidos++;
+                    modal.style.display = 'none';
+                    activarBloqueo('Error de identidad: Los datos ingresados no coinciden con el usuario que inició sesión.');
+                    return;
+                }
+
                 if (usuariosAutorizados.length === 0) {
                     mensajeModal.style.color = '#ef4444';
                     mensajeModal.textContent = 'No se pudo verificar la base de datos de usuarios.';
@@ -375,9 +504,11 @@
 
                     await guardarEnGoogleSheets(datosProduccion);
 
-                    // Ocultar el modal de credenciales y mostrar la pantalla de espera
+                    sessionStorage.clear();
+
                     modal.style.display = 'none';
                     pantallaEspera.style.display = 'flex';
+                    reproducirSonidoConfirmacion(); // Dispara el sonido al confirmar la tarea
 
                 } else {
                     mensajeModal.style.color = '#ef4444';
@@ -385,7 +516,6 @@
                 }
             });
 
-            // Evento del botón "Oprimir" para ir a la página principal
             btnOprimir.addEventListener('click', () => {
                 window.location.href = 'index.html';
             });
