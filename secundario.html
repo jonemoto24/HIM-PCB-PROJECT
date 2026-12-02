@@ -18,13 +18,12 @@
         }
         .dispositivos h2 { text-align: center; margin-top: 0; }
         
-        /* MODIFICADO: Grid configurado a 2 columnas (2 arriba y 2 abajo) */
         .rejilla-dispositivos {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
             gap: 18px;
-            max-width: 700px; /* Limita el ancho para mantener una proporción visual adecuada */
-            margin: 0 auto;  /* Centra la retícula */
+            max-width: 700px;
+            margin: 0 auto;
         }
         
         .tarjeta-dispositivo {
@@ -50,7 +49,7 @@
         }
         .acciones { margin-top: 22px; text-align: center; }
 
-        /* ESTILOS MODAL */
+        /* ESTILOS MODAL DE RECONFIRMACIÓN */
         #modalReconfirmacion {
             display: none;
             position: fixed;
@@ -118,6 +117,69 @@
             min-height: 20px;
         }
 
+        /* NUEVOS ESTILOS: PANTALLA DE ESPERA */
+        #pantallaEspera {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: #0f172a;
+            color: white;
+            z-index: 2000;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .contenido-espera {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            padding: 20px;
+        }
+
+        /* Animación de carga CSS (se puede reemplazar por un <img> o <video>) */
+        .loader-animado {
+            width: 80px;
+            height: 80px;
+            border: 8px solid #1e293b;
+            border-top: 8px solid #0ea5e9;
+            border-radius: 50%;
+            animation: girar 1s linear infinite;
+        }
+
+        @keyframes girar {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Botón fijo en la parte inferior central */
+        .btn-oprimir {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 15px 45px;
+            font-size: 18px;
+            font-weight: bold;
+            background: #22c55e;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(34, 197, 94, 0.4);
+            transition: background 0.3s, transform 0.2s;
+        }
+
+        .btn-oprimir:hover {
+            background: #16a34a;
+            transform: translateX(-50%) scale(1.05);
+        }
+
         /* MEDIA QUERIES */
         @media (max-width: 480px) {
             .rejilla-dispositivos { grid-template-columns: 1fr; }
@@ -145,7 +207,7 @@
                     <input type="number" id="cantidad2" name="dispositivo2" min="0" step="1" value="0">
                 </div>
                 <div class="tarjeta-dispositivo">
-                    <img src="pantalla_sec.avif" alt="Imagen del dispositivo 3">
+                    <img src="Pantalla_sec.avif" alt="Imagen del dispositivo 3">
                     <label for="cantidad3">Pantalla</label>
                     <input type="number" id="cantidad3" name="dispositivo3" min="0" step="1" value="0">
                 </div>
@@ -179,8 +241,21 @@
         </div>
     </div>
 
+    <!-- NUEVA PANTALLA DE ESPERA -->
+    <div id="pantallaEspera">
+        <div class="contenido-espera">
+            <!-- Si tienes un GIF o video, reemplaza el div de abajo por: -->
+            <!-- <img src="tu_gif.gif" alt="Cargando..." style="max-width: 300px; border-radius: 12px;"> -->
+            <div class="loader-animado"></div>
+            <h2>¡Tarea registrada con éxito!</h2>
+            <p style="color: #94a3b8;">Procesando orden en la línea de producción...</p>
+        </div>
+
+        <button type="button" id="btnOprimir" class="btn-oprimir">Finalizar</button>
+    </div>
+
     <script>
-        const URL_GOOGLE_SCRIPT = 'https://script.google.com/macros/s/AKfycbyBn8uZjNUTSais6hRLTOEKmahya2fr8o6laGUy1mu1aAZdc9sGV6D1xBvEWjWhjZhA/exec';
+        const URL_GOOGLE_SCRIPT = 'https://script.google.com/macros/s/AKfycbwQnu0mVu3986Rgl8IZt0ED5HQmN1NCA2qZ7nu1BXPQRrDbFW0qirG3LVSEcm1W9NBR/exec';
 
         document.addEventListener('DOMContentLoaded', () => {
             const form = document.getElementById('tareaForm');
@@ -188,6 +263,10 @@
             const btnCancelarModal = document.getElementById('btnCancelarModal');
             const btnConfirmarModal = document.getElementById('btnConfirmarModal');
             const mensajeModal = document.getElementById('mensajeModal');
+
+            // Elementos de la pantalla de espera
+            const pantallaEspera = document.getElementById('pantallaEspera');
+            const btnOprimir = document.getElementById('btnOprimir');
 
             const inputNomina = document.getElementById('modalNomina');
             const inputPassword = document.getElementById('modalPassword');
@@ -296,24 +375,19 @@
 
                     await guardarEnGoogleSheets(datosProduccion);
 
-                    mensajeModal.style.color = '#22c55e';
-                    let tiempoRestante = 3;
-                    mensajeModal.textContent = `¡Tarea registrada con éxito! Redirigiendo en ${tiempoRestante}s...`;
-
-                    const temporizador = setInterval(() => {
-                        tiempoRestante -= 1;
-                        if (tiempoRestante > 0) {
-                            mensajeModal.textContent = `¡Tarea registrada con éxito! Redirigiendo en ${tiempoRestante}s...`;
-                        } else {
-                            clearInterval(temporizador);
-                            window.location.href = 'index.html';
-                        }
-                    }, 1000);
+                    // Ocultar el modal de credenciales y mostrar la pantalla de espera
+                    modal.style.display = 'none';
+                    pantallaEspera.style.display = 'flex';
 
                 } else {
                     mensajeModal.style.color = '#ef4444';
                     mensajeModal.textContent = 'Nómina o contraseña incorrecta.';
                 }
+            });
+
+            // Evento del botón "Oprimir" para ir a la página principal
+            btnOprimir.addEventListener('click', () => {
+                window.location.href = 'index.html';
             });
         });
     </script>
